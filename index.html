@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            justify-content: center;
+            padding: 30px 15px;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #1e293b;
+            padding: 25px;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 450px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+        h1 { text-align: center; color: #38bdf8; margin-bottom: 20px; font-size: 24px; }
+        .balance-box {
+            background-color: #0f172a;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .balance-box p { color: #94a3b8; font-size: 14px; margin-bottom: 5px; }
+        .balance-box h2 { font-size: 32px; color: #f8fafc; }
+        .summary {
+            display: flex;
+            justify-content: space-between;
+            background-color: #0f172a;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .summary div { width: 48%; text-align: center; }
+        .summary div:first-child { border-right: 1px solid #334155; }
+        .summary p { font-size: 13px; color: #94a3b8; margin-bottom: 5px; }
+        .income-amt { color: #22c55e; font-size: 18px; font-weight: bold; }
+        .expense-amt { color: #ef4444; font-size: 18px; font-weight: bold; }
+        h3 { font-size: 16px; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 12px; color: #cbd5e1; }
+        .form-group { margin-bottom: 12px; }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            background-color: #0f172a;
+            color: #f8fafc;
+            outline: none;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background-color: #38bdf8;
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .btn:hover { background-color: #0284c7; color: white; }
+        .list { list-style: none; max-height: 220px; overflow-y: auto; }
+        .list li {
+            background-color: #0f172a;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-right: 5px solid;
+        }
+        .list li.plus { border-color: #22c55e; }
+        .list li.minus { border-color: #ef4444; }
+        .delete-btn {
+            background-color: #ef4444;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💰 Expense Tracker</h1>
+
+        <div class="balance-box">
+            <p>YOUR BALANCE</p>
+            <h2 id="balance">₹0.00</h2>
+        </div>
+
+        <div class="summary">
+            <div>
+                <p>INCOME</p>
+                <span id="money-plus" class="income-amt">+₹0.00</span>
+            </div>
+            <div>
+                <p>EXPENSE</p>
+                <span id="money-minus" class="expense-amt">-₹0.00</span>
+            </div>
+        </div>
+
+        <h3>Add New Transaction</h3>
+        <form id="form">
+            <div class="form-group">
+                <input type="text" id="text" placeholder="Enter detail (e.g., Pocket Money, Books, Tea)..." required>
+            </div>
+            <div class="form-group">
+                <select id="type">
+                    <option value="income">+ Income (पैसा आया)</option>
+                    <option value="expense">- Expense (पैसा खर्च हुआ)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <input type="number" id="amount" placeholder="Enter amount in ₹ (e.g., 500)..." required>
+            </div>
+            <button class="btn" type="submit">Add Transaction</button>
+        </form>
+
+        <h3>History</h3>
+        <ul id="list" class="list"></ul>
+    </div>
+
+    <script>
+        const balance = document.getElementById("balance");
+        const moneyPlus = document.getElementById("money-plus");
+        const moneyMinus = document.getElementById("money-minus");
+        const list = document.getElementById("list");
+        const form = document.getElementById("form");
+        const text = document.getElementById("text");
+        const type = document.getElementById("type");
+        const amount = document.getElementById("amount");
+
+        // localStorage से पुराना डेटा लोड करना
+        let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+        function addTransaction(e) {
+            e.preventDefault();
+            const rawAmount = Math.abs(parseFloat(amount.value));
+            if (!text.value.trim() || isNaN(rawAmount) || rawAmount === 0) return;
+
+            const finalAmount = type.value === "expense" ? -rawAmount : rawAmount;
+
+            const transaction = {
+                id: Date.now(),
+                text: text.value.trim(),
+                amount: finalAmount
+            };
+
+            transactions.push(transaction);
+            updateLocalStorage();
+            init();
+
+            text.value = "";
+            amount.value = "";
+        }
+
+        function removeTransaction(id) {
+            transactions = transactions.filter(item => item.id !== id);
+            updateLocalStorage();
+            init();
+        }
+
+        function updateLocalStorage() {
+            localStorage.setItem("transactions", JSON.stringify(transactions));
+        }
+
+        function updateValues() {
+            const amounts = transactions.map(item => item.amount);
+            const total = amounts.reduce((acc, item) => acc + item, 0).toFixed(2);
+            const income = amounts.filter(item => item > 0).reduce((acc, item) => acc + item, 0).toFixed(2);
+            const expense = (amounts.filter(item => item < 0).reduce((acc, item) => acc + item, 0) * -1).toFixed(2);
+
+            balance.textContent = `₹${total}`;
+            moneyPlus.textContent = `+₹${income}`;
+            moneyMinus.textContent = `-₹${expense}`;
+        }
+
+        function addTransactionDOM(transaction) {
+            const sign = transaction.amount < 0 ? "-" : "+";
+            const item = document.createElement("li");
+            item.classList.add(transaction.amount < 0 ? "minus" : "plus");
+
+            item.innerHTML = `
+                <span>${transaction.text}</span>
+                <div>
+                    <strong>${sign}₹${Math.abs(transaction.amount)}</strong>
+                    <button class="delete-btn" onclick="removeTransaction(${transaction.id})">x</button>
+                </div>
+            `;
+            list.appendChild(item);
+        }
+
+        function init() {
+            list.innerHTML = "";
+            transactions.forEach(addTransactionDOM);
+            updateValues();
+        }
+
+        init();
+        form.addEventListener("submit", addTransaction);
+    </script>
+</body>
+</html>
